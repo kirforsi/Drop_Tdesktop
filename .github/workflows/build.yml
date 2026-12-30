@@ -2,7 +2,7 @@ name: Build DropGram Desktop
 
 on:
   push:
-    branches: [dev, master, main]
+    branches: [dropgram-build, master, main]
   workflow_dispatch:
 
 # Server settings: numeric IPv4 (no DNS at build time).
