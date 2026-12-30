@@ -114,12 +114,47 @@ jobs:
           sdk: ${{ env.SDK }}
           toolset: '14.44'
 
+      - name: Free up disk space
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'SilentlyContinue'
+          ("Free space before: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB))
+          $junk = @('C:\Program Files\Android', 'C:\Android', "$env:LOCALAPPDATA\Android", 'C:\Program Files\dotnet', 'C:\Miniconda', 'C:\Miniconda3', "$env:USERPROFILE\miniconda3", 'C:\Program Files\Google', 'C:\Program Files\Mozilla Firefox', 'C:\hostedtoolcache\windows\Go', 'C:\hostedtoolcache\windows\Ruby', 'C:\hostedtoolcache\windows\CodeQL')
+          foreach ($p in $junk) { if (Test-Path -LiteralPath $p) { cmd /c rd /s /q "$p" 2>&1 | Out-Null } }
+          Get-ChildItem 'C:\Program Files\Microsoft Visual Studio' -Directory | ForEach-Object {
+            Get-ChildItem (Join-Path $_.FullName 'VC\Tools\MSVC') -Directory -ErrorAction SilentlyContinue |
+              Where-Object { -not $_.Name.StartsWith('14.44') } |
+              ForEach-Object { cmd /c rd /s /q "$($_.FullName)" 2>&1 | Out-Null }
+          }
+          ("Free space after: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB))
+          exit 0
+
+      - name: Restore Qt
+        id: restore-qt
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.LibrariesPath }}\Qt-*
+          key: ${{ runner.OS }}-x64-qt-${{ env.CACHE_KEY }}
+          restore-keys: ${{ runner.OS }}-x64-qt-
+
       - name: Libraries
         env:
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_DEV_INCREMENTAL: "false"
         run: |
           %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat skip-release silent
+
+      - name: Remove Qt source tree
+        if: success()
+        run: |
+          for /d %%d in ("%LibrariesPath%\qt_*") do rmdir /S /Q "%%d"
+
+      - name: Save Qt
+        if: success() && steps.restore-qt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.LibrariesPath }}\Qt-*
+          key: ${{ runner.OS }}-x64-qt-${{ env.CACHE_KEY }}
 
       - name: Telegram Desktop configure
         run: |
