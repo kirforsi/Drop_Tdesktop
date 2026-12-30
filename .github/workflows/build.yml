@@ -1,0 +1,155 @@
+name: Build DropGram Desktop
+
+on:
+  push:
+    branches: [dev, master, main]
+  workflow_dispatch:
+
+# Server settings: numeric IPv4 (no DNS at build time).
+env:
+  SERVER_IPV4: "177.3.208.223"
+  SERVER_IPV6: "fe80::91c9:ad67:3da3:4743"   # link-local, never routed
+  SERVER_PORT: "2398"
+  PREPARE_PATH: "Telegram/build/prepare/prepare.py"
+
+defaults:
+  run:
+    shell: cmd
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 350
+    steps:
+      - name: Prepare directories
+        run: |
+          mkdir %userprofile%\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
+      - name: Get repository name
+        shell: bash
+        run: echo "REPO_NAME=${GITHUB_REPOSITORY##*/}" >> $GITHUB_ENV
+
+      - name: Clone
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
+
+      - name: Patch DropGram server settings
+        shell: bash
+        working-directory: ${{ env.TBUILD }}/${{ env.REPO_NAME }}
+        run: |
+          python3 - <<'PYEOF'
+          import os, re, sys
+          SERVER_IPV4 = os.environ["SERVER_IPV4"]
+          SERVER_IPV6 = os.environ["SERVER_IPV6"]
+          SERVER_PORT = os.environ["SERVER_PORT"]
+          DC_PATH = "Telegram/SourceFiles/mtproto/mtproto_dc_options.cpp"
+          RSA_KEY_BODY = [
+              "MIIBCgKCAQEAwRBimRGOEEa2sy1/gWi6NghKeiDdORt18eoDHiKD1HvJqqkzSiOG",
+              "+FvbI+fRFy7FbOhoUlZyYVXuJMCuAlse20sW9j6SMPudjJwghFosXBK9aB4FVtII",
+              "ZfljcKhlE8aqyC79BX68vDwziKJvMaJKCawurGSmEvjjc0R6wlqNGZmFbo1+B1zV",
+              "mHR6Ji+PX1ArCDUl870Q8Uk4RtAl+xO4qm6Jv/9694RbJw/Kb3/R0nc4vYN4+oUq",
+              "ikgXFyDw7ZLg10fbV6pwV8Grw2P8DI4rLE2lMQ6J0CXAl/3GdI0izHf6RMVc18LX",
+              "RWrn7yD2r+2O3x8LqpBYcpQ3L76s6qDsdQIDAQAB",
+          ]
+          with open(DC_PATH, "r", encoding="utf-8", newline="") as f:
+              src = f.read()
+          EOL = "\r\n" if "\r\n" in src else "\n"
+          def key_block(varname):
+              lines = ["-----BEGIN RSA PUBLIC KEY-----"] + RSA_KEY_BODY + ["-----END RSA PUBLIC KEY-----"]
+              out = 'const char *' + varname + '[] = { "\\' + EOL
+              for i, line in enumerate(lines):
+                  out += (line + "\\n\\" + EOL) if i < len(lines) - 1 else (line + '" };')
+              return out
+          def dc_table(name, ids, ip):
+              new = 'const BuiltInDc ' + name + '[] = {' + EOL
+              for dcid in ids:
+                  new += '\t{ %s, "%s" , %s },' % (dcid, ip, SERVER_PORT) + EOL
+              return new + '};'
+          tables = {
+              "kBuiltInDcs": ["1", "2", "3", "4", "5"],
+              "kBuiltInDcsIPv6": ["1", "2", "3", "4", "5"],
+              "kBuiltInDcsTest": ["1", "2", "3"],
+              "kBuiltInDcsIPv6Test": ["1", "2", "3"],
+          }
+          for name, ids in tables.items():
+              ip = SERVER_IPV6 if "IPv6" in name else SERVER_IPV4
+              pat = re.compile(r'const BuiltInDc ' + name + r'\[\] = \{.*?\};', re.DOTALL)
+              if not pat.search(src):
+                  sys.exit("DC table %s not found" % name)
+              src = pat.sub(lambda m: dc_table(name, ids, ip), src, count=1)
+          for varname in ("kTestPublicRSAKeys", "kPublicRSAKeys"):
+              pat = re.compile(r'const char \*' + varname + r'\[\] = \{ "\\\r?\n(?:[^\n]*\\n\\\r?\n)*-----END RSA PUBLIC KEY-----" \};')
+              if not pat.search(src):
+                  sys.exit("RSA table %s not found" % varname)
+              src = pat.sub(lambda m: key_block(varname), src, count=1)
+          with open(DC_PATH, "w", encoding="utf-8", newline="") as f:
+              f.write(src)
+          print("patched DC tables -> %s:%s, IPv6 %s" % (SERVER_IPV4, SERVER_PORT, SERVER_IPV6))
+          PYEOF
+
+      - name: First set up
+        shell: bash
+        run: |
+          DOCPATH=$TBUILD/$REPO_NAME/docs/building-win.md
+          SDK="$(grep "SDK version" $DOCPATH | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> $GITHUB_ENV
+          sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
+          echo "$(sha256sum $TBUILD/$REPO_NAME/$PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$SDK" >> CACHE_KEY.txt
+          echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')" >> $GITHUB_ENV
+          git config --global user.email "you@example.com"
+          git config --global user.name "Sample"
+
+      - uses: Eden-CI/msvc-dev-cmd@master
+        name: Native Tools Command Prompt
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: '14.44'
+
+      - name: Libraries
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_DEV_INCREMENTAL: "false"
+        run: |
+          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat skip-release silent
+
+      - name: Telegram Desktop configure
+        run: |
+          cd %TBUILD%\%REPO_NAME%\Telegram
+          call configure.bat ^
+          x64 ^
+          -D TDESKTOP_API_ID=611335 ^
+          -D TDESKTOP_API_HASH=d524b414d21f4d37f08684c1df41ac9c ^
+          -D CMAKE_CONFIGURATION_TYPES=Debug ^
+          -D CMAKE_COMPILE_WARNING_AS_ERROR=ON ^
+          -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
+          -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
+          -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON ^
+          -D CMAKE_EXE_LINKER_FLAGS_DEBUG=/INCREMENTAL:NO
+
+      - name: Telegram Desktop build
+        run: |
+          cd %TBUILD%\%REPO_NAME%\Telegram
+          cmake --build ..\out --config Debug --parallel
+
+      - name: Move artifact
+        run: |
+          set OUT=%TBUILD%\%REPO_NAME%\out\Debug
+          mkdir artifact
+          move %OUT%\Telegram.exe artifact/
+          if exist %OUT%\Updater.exe move %OUT%\Updater.exe artifact/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: DropGram-Desktop-x64
+          path: artifact\
+          retention-days: 7

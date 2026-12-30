@@ -1,0 +1,127 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 08be930..b37309b 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1742,9 +1742,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "serde"
+-version = "1.0.229"
++version = "1.0.228"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
++checksum = "9a8e94ea7f378bd32cbbd37198a4a91436180c5bb472411e48b5ec2e2124ae9e"
+ dependencies = [
+  "serde_core",
+  "serde_derive",
+@@ -1774,22 +1774,22 @@ dependencies = [
+ 
+ [[package]]
+ name = "serde_core"
+-version = "1.0.229"
++version = "1.0.228"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
++checksum = "41d385c7d4ca58e59fc732af25c3983b67ac852c1a25000afe1175de458b67ad"
+ dependencies = [
+  "serde_derive",
+ ]
+ 
+ [[package]]
+ name = "serde_derive"
+-version = "1.0.229"
++version = "1.0.228"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
++checksum = "d540f220d3187173da220f885ab66608367b6574e925011a9353e4badda91d79"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 3.0.3",
++ "syn 2.0.119",
+ ]
+ 
+ [[package]]
+diff --git a/Cargo.toml b/Cargo.toml
+index bb73d07..f964cc0 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -53,7 +53,7 @@ getrandom = { version = "=0.3.4", features = ["wasm_js"] }
+ hmac = "=0.12.1"
+ num-bigint = "=0.4.8"
+ pbkdf2 = "=0.12.2"
+-serde = { version = "=1.0.229", features = ["derive"] }
++serde = { version = "=1.0.228", features = ["derive"] }
+ serde_json = "=1.0.151"
+ sha2 = "=0.10.9"
+ thiserror = "=2.0.17"
+diff --git a/bindgen/cpp/Cargo.lock b/bindgen/cpp/Cargo.lock
+index 8734201..7514eff 100644
+--- a/bindgen/cpp/Cargo.lock
++++ b/bindgen/cpp/Cargo.lock
+@@ -505,9 +505,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "serde"
+-version = "1.0.229"
++version = "1.0.228"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
++checksum = "9a8e94ea7f378bd32cbbd37198a4a91436180c5bb472411e48b5ec2e2124ae9e"
+ dependencies = [
+  "serde_core",
+  "serde_derive",
+@@ -515,22 +515,22 @@ dependencies = [
+ 
+ [[package]]
+ name = "serde_core"
+-version = "1.0.229"
++version = "1.0.228"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
++checksum = "41d385c7d4ca58e59fc732af25c3983b67ac852c1a25000afe1175de458b67ad"
+ dependencies = [
+  "serde_derive",
+ ]
+ 
+ [[package]]
+ name = "serde_derive"
+-version = "1.0.229"
++version = "1.0.228"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
++checksum = "d540f220d3187173da220f885ab66608367b6574e925011a9353e4badda91d79"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn 3.0.3",
++ "syn 2.0.119",
+ ]
+ 
+ [[package]]
+diff --git a/crates/ton-connect-client/Cargo.toml b/crates/ton-connect-client/Cargo.toml
+index 7446206..acaeaa7 100644
+--- a/crates/ton-connect-client/Cargo.toml
++++ b/crates/ton-connect-client/Cargo.toml
+@@ -14,7 +14,7 @@ keywords = ["ton", "ton-connect", "wallet", "blockchain", "cryptography"]
+ categories = ["cryptography", "network-programming"]
+ 
+ [dependencies]
+-serde = { version = "1.0.229", features = ["derive"] }
++serde = { version = "1.0.228", features = ["derive"] }
+ serde_json = "1.0.151"
+ thiserror = "2.0.17"
+ ton-connect-core.workspace = true
+diff --git a/crates/ton-connect-core/Cargo.toml b/crates/ton-connect-core/Cargo.toml
+index 02c40d5..ac64370 100644
+--- a/crates/ton-connect-core/Cargo.toml
++++ b/crates/ton-connect-core/Cargo.toml
+@@ -20,7 +20,7 @@ crc = "3.4.0"
+ ed25519-dalek = "2.2.0"
+ getrandom = { version = "0.3.4", features = ["wasm_js"] }
+ hex = "0.4.3"
+-serde = { version = "1.0.229", features = ["derive"] }
++serde = { version = "1.0.228", features = ["derive"] }
+ serde_json = "1.0.151"
+ sha2 = "0.10.9"
+ thiserror = "2.0.17"
