@@ -16,6 +16,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/animations.h"
 #include "ui/rp_widget.h"
 #include "ui/userpic_view.h"
+#include <QtCore/QBuffer>
+#include <QtGui/QMovie>
 
 namespace Api {
 class Boosts;
@@ -191,6 +193,8 @@ private:
 	void setupBirthdayEffect();
 	void setupDropBanner();
 	void paintDropBanner(QPainter &p) const;
+	[[nodiscard]] bool hasDropBanner() const;
+	[[nodiscard]] QImage dropBannerFrame() const;
 	void startUploadOverlay();
 	void setupActions(not_null<Window::SessionController*> controller);
 	void setupMyProfileActions(
@@ -349,6 +353,9 @@ private:
 	rpl::variable<std::optional<QColor>> _edgeColor;
 	bool _hasGradientBg = false;
 	QImage _dropBanner;
+	// Declared in this order: the movie must die before its device.
+	std::unique_ptr<QBuffer> _dropBannerDevice;
+	std::unique_ptr<QMovie> _dropMovie;
 	std::optional<QColor> _solidBg;
 	QImage _cachedGradient;
 	QPainterPath _cachedClipPath;

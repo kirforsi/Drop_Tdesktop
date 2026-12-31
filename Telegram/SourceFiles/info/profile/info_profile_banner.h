@@ -13,9 +13,14 @@ class PeerData;
 
 namespace Info::Profile {
 
+struct DropBanner {
+	QByteArray bytes; // Empty means "no banner": show nothing.
+	bool gif = false;
+};
+
 // DropGram profile banner: read-only, no auth, session-only memory cache.
-// `done` runs on the main thread with a null image when the peer has no
+// `done` runs on the main thread with an empty banner when the peer has no
 // banner or when anything fails. Never shows a placeholder.
-void LoadDropBanner(not_null<PeerData*> peer, Fn<void(QImage)> done);
+void LoadDropBanner(not_null<PeerData*> peer, Fn<void(DropBanner)> done);
 
 } // namespace Info::Profile

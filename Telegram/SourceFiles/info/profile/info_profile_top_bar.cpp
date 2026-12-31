@@ -3093,31 +3093,63 @@ void TopBar::setupDropBanner() {
 		return;
 	}
 	const auto weak = QPointer<TopBar>(this);
-	LoadDropBanner(_peer, [=](QImage image) {
-		if (!weak) {
+	LoadDropBanner(_peer, [=](DropBanner banner) {
+		if (!weak || banner.bytes.isEmpty()) {
 			return;
 		}
-		_dropBanner = std::move(image);
+		if (banner.gif) {
+			auto device = std::make_unique<QBuffer>();
+			device->setData(banner.bytes);
+			device->open(QIODevice::ReadOnly);
+			auto movie = std::make_unique<QMovie>(device.get());
+			if (movie->isValid()) {
+				_dropBannerDevice = std::move(device);
+				_dropMovie = std::move(movie);
+				QObject::connect(_dropMovie.get(), &QMovie::frameChanged, this, [=] {
+					update();
+				});
+				_dropMovie->start();
+				update();
+				return;
+			}
+		}
+		// PNG, or a GIF Qt cannot animate: use the first frame.
+		_dropBanner = QImage::fromData(banner.bytes);
 		update();
 	});
 }
 
+QImage TopBar::dropBannerFrame() const {
+	if (_dropMovie && _dropMovie->isValid()) {
+		return _dropMovie->currentImage();
+	}
+	return _dropBanner;
+}
+
+bool TopBar::hasDropBanner() const {
+	return (_dropMovie && _dropMovie->isValid()) || !_dropBanner.isNull();
+}
+
 void TopBar::paintDropBanner(QPainter &p) const {
+	const auto frame = dropBannerFrame();
+	if (frame.isNull()) {
+		return;
+	}
 	// Aspect-fill with center crop, like the iOS client.
 	const auto target = QSizeF(width(), maximumHeight());
 	const auto scale = qMax(
-		target.width() / _dropBanner.width(),
-		target.height() / _dropBanner.height());
+		target.width() / frame.width(),
+		target.height() / frame.height());
 	const auto source = QSizeF(
 		target.width() / scale,
 		target.height() / scale);
 	const auto from = QPointF(
-		(_dropBanner.width() - source.width()) / 2.,
-		(_dropBanner.height() - source.height()) / 2.);
+		(frame.width() - source.width()) / 2.,
+		(frame.height() - source.height()) / 2.);
 	auto hq = PainterHighQualityEnabler(p);
 	p.drawImage(
 		QRectF(QPointF(0, 0), target),
-		_dropBanner,
+		frame,
 		QRectF(from, source));
 }
 
@@ -3149,7 +3181,7 @@ void TopBar::paintEvent(QPaintEvent *e) {
 				offset);
 		}
 	}
-	if (!_dropBanner.isNull()) {
+	if (hasDropBanner()) {
 		paintDropBanner(p);
 	} else if (!_hasGradientBg) {
 		paintEdges(p, clipBounds);

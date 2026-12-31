@@ -23,9 +23,9 @@ namespace {
 constexpr auto kBaseUrl = "https://png.dropgrams.com/";
 constexpr auto kTimeoutMs = 10000;
 
-// Session-only. Null image value means "this peer has no banner".
-[[nodiscard]] std::map<qint64, QImage> &Cache() {
-	static auto cache = std::map<qint64, QImage>();
+// Session-only. An empty DropBanner means "this peer has no banner".
+[[nodiscard]] std::map<qint64, DropBanner> &Cache() {
+	static auto cache = std::map<qint64, DropBanner>();
 	return cache;
 }
 
@@ -50,31 +50,30 @@ void Fetch(const QString &path, Fn<void(QByteArray)> done) {
 	});
 }
 
-void Load(qint64 id, Fn<void(QImage)> done) {
+void Load(qint64 id, Fn<void(DropBanner)> done) {
 	const auto path = QString::number(id);
 	Fetch(path + ".json", [=](QByteArray json) {
 		const auto object = QJsonDocument::fromJson(json).object();
 		if (object.isEmpty()) {
 			// Failed request or bad JSON: show nothing, cache nothing.
-			done(QImage());
+			done(DropBanner());
 			return;
 		}
 		const auto gif = object.value("gif").toBool();
 		const auto png = object.value("png").toBool();
 		if (!gif && !png) {
-			Cache()[id] = QImage();
-			done(QImage());
+			Cache()[id] = DropBanner();
+			done(DropBanner());
 			return;
 		}
-		// GIF: the first frame is used for now (animation is optional).
 		Fetch(path + (gif ? ".gif" : ".png"), [=](QByteArray bytes) {
-			auto image = QImage::fromData(bytes);
-			if (image.isNull()) {
-				done(QImage());
+			if (bytes.isEmpty()) {
+				done(DropBanner());
 				return;
 			}
-			Cache()[id] = image;
-			done(image);
+			const auto banner = DropBanner{ bytes, gif };
+			Cache()[id] = banner;
+			done(banner);
 		});
 	});
 }
@@ -91,7 +90,7 @@ qint64 DropBannerId(not_null<PeerData*> peer) {
 	return -1000000000000LL - qint64(peerToChannel(id).bare);
 }
 
-void LoadDropBanner(not_null<PeerData*> peer, Fn<void(QImage)> done) {
+void LoadDropBanner(not_null<PeerData*> peer, Fn<void(DropBanner)> done) {
 	const auto id = DropBannerId(peer);
 	const auto i = Cache().find(id);
 	if (i != Cache().end()) {
