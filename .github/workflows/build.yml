@@ -172,10 +172,17 @@ jobs:
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON ^
           -D CMAKE_EXE_LINKER_FLAGS_DEBUG=/INCREMENTAL:NO
 
+      - name: Increase pagefile
+        uses: al-cheb/configure-pagefile-action@v1.4
+        with:
+          minimum-size: 32GB
+          maximum-size: 64GB
+          disk-root: "D:"
+
       - name: Telegram Desktop build
         run: |
           cd %TBUILD%\%REPO_NAME%\Telegram
-          cmake --build ..\out --config Debug --parallel 2
+          cmake --build ..\out --config Debug --parallel 2 -- /p:CL_MPCount=2 /p:PreferredToolArchitecture=x64
 
       - name: Show disk space after build
         shell: pwsh
