@@ -5,6 +5,7 @@ the official desktop application for the Telegram messaging service.
 For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
+#include "info/profile/info_profile_banner.h"
 #include "info/profile/info_profile_top_bar.h"
 
 #include "api/api_news_feed.h"
@@ -599,6 +600,7 @@ TopBar::TopBar(
 		}, lifetime());
 	}
 	setupStoryOutline();
+	setupDropBanner();
 	if (_topic) {
 		_topicIconView = std::make_unique<TopicIconView>(
 			_topic,
@@ -3086,6 +3088,39 @@ void TopBar::paintUserpic(QPainter &p, const QRect &geometry) {
 	}
 }
 
+void TopBar::setupDropBanner() {
+	if (_source != Source::Profile) {
+		return;
+	}
+	const auto weak = QPointer<TopBar>(this);
+	LoadDropBanner(_peer, [=](QImage image) {
+		if (!weak) {
+			return;
+		}
+		_dropBanner = std::move(image);
+		update();
+	});
+}
+
+void TopBar::paintDropBanner(QPainter &p) const {
+	// Aspect-fill with center crop, like the iOS client.
+	const auto target = QSizeF(width(), maximumHeight());
+	const auto scale = qMax(
+		target.width() / _dropBanner.width(),
+		target.height() / _dropBanner.height());
+	const auto source = QSizeF(
+		target.width() / scale,
+		target.height() / scale);
+	const auto from = QPointF(
+		(_dropBanner.width() - source.width()) / 2.,
+		(_dropBanner.height() - source.height()) / 2.);
+	auto hq = PainterHighQualityEnabler(p);
+	p.drawImage(
+		QRectF(QPointF(0, 0), target),
+		_dropBanner,
+		QRectF(from, source));
+}
+
 void TopBar::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	const auto geometry = userpicGeometry();
@@ -3114,7 +3149,9 @@ void TopBar::paintEvent(QPaintEvent *e) {
 				offset);
 		}
 	}
-	if (!_hasGradientBg) {
+	if (!_dropBanner.isNull()) {
+		paintDropBanner(p);
+	} else if (!_hasGradientBg) {
 		paintEdges(p, clipBounds);
 	} else {
 		const auto x = (width()

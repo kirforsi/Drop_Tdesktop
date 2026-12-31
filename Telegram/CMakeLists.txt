@@ -1682,6 +1682,8 @@ PRIVATE
     info/profile/info_profile_birthday_effect.h
     info/profile/info_profile_chat_photos.cpp
     info/profile/info_profile_chat_photos.h
+    info/profile/info_profile_banner.cpp
+    info/profile/info_profile_banner.h
     info/profile/info_profile_cover.cpp
     info/profile/info_profile_cover.h
     info/profile/info_profile_emoji_status_panel.cpp

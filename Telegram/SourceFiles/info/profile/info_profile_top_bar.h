@@ -189,6 +189,8 @@ private:
 	Fn<void()> setupUserpicButton(
 		not_null<Window::SessionController*> controller);
 	void setupBirthdayEffect();
+	void setupDropBanner();
+	void paintDropBanner(QPainter &p) const;
 	void startUploadOverlay();
 	void setupActions(not_null<Window::SessionController*> controller);
 	void setupMyProfileActions(
@@ -346,6 +348,7 @@ private:
 
 	rpl::variable<std::optional<QColor>> _edgeColor;
 	bool _hasGradientBg = false;
+	QImage _dropBanner;
 	std::optional<QColor> _solidBg;
 	QImage _cachedGradient;
 	QPainterPath _cachedClipPath;
