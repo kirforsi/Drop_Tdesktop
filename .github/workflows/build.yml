@@ -24,8 +24,8 @@ jobs:
     steps:
       - name: Prepare directories
         run: |
-          mkdir %userprofile%\TBuild\Libraries
-          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          mkdir D:\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild D:\TBuild
           echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
           echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
 
@@ -118,7 +118,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'SilentlyContinue'
-          ("Free space before: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB))
+          ("Free space C: before: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB))
+          ("Free space D: before: {0:N1} GB" -f ((Get-PSDrive D).Free / 1GB))
           $junk = @('C:\Program Files\Android', 'C:\Android', "$env:LOCALAPPDATA\Android", 'C:\Program Files\dotnet', 'C:\Miniconda', 'C:\Miniconda3', "$env:USERPROFILE\miniconda3", 'C:\Program Files\Google', 'C:\Program Files\Mozilla Firefox', 'C:\hostedtoolcache\windows\Go', 'C:\hostedtoolcache\windows\Ruby', 'C:\hostedtoolcache\windows\CodeQL')
           foreach ($p in $junk) { if (Test-Path -LiteralPath $p) { cmd /c rd /s /q "$p" 2>&1 | Out-Null } }
           Get-ChildItem 'C:\Program Files\Microsoft Visual Studio' -Directory | ForEach-Object {
@@ -126,7 +127,8 @@ jobs:
               Where-Object { -not $_.Name.StartsWith('14.44') } |
               ForEach-Object { cmd /c rd /s /q "$($_.FullName)" 2>&1 | Out-Null }
           }
-          ("Free space after: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB))
+          ("Free space C: after: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB))
+          ("Free space D: after: {0:N1} GB" -f ((Get-PSDrive D).Free / 1GB))
           exit 0
 
       - name: Restore Qt
@@ -173,7 +175,13 @@ jobs:
       - name: Telegram Desktop build
         run: |
           cd %TBUILD%\%REPO_NAME%\Telegram
-          cmake --build ..\out --config Debug --parallel
+          cmake --build ..\out --config Debug --parallel 2
+
+      - name: Show disk space after build
+        shell: pwsh
+        run: |
+          ("C: free: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB))
+          ("D: free: {0:N1} GB" -f ((Get-PSDrive D).Free / 1GB))
 
       - name: Move artifact
         run: |
